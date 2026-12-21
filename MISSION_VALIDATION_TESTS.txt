@@ -1,0 +1,14 @@
+CYBER BREAKER X — MISSION AND GUILD TEST PLAN
+
+1. Submit an empty answer for each unlocked mission: expect FAILED and the failed count increments.
+2. Submit a rubric-complete answer for Small: expect SUCCEEDED and Medium unlocks automatically.
+3. Repeat for Medium, Hard, and Extreme; each pass unlocks the next level.
+4. Submit multiple failed attempts: all are accepted and counted; there is no attempt limit.
+5. Reload or sign in from another device: server-side unlocked progress and aggregate mission counters persist.
+6. Check Mission Results: total attempts = succeeded + failed for each mission.
+7. Create a Guild, search it from another account, send a join request, then accept as owner.
+8. Reject a request and verify it does not create membership.
+9. Try accepting a fifth member: expect rejection; maximum is four including owner.
+10. Confirm there is no live monitoring, socket code sharing, or owner code-view feature.
+
+Validation limitation: server checks mission-specific rubric markers; it does not compile or execute arbitrary code. A sophisticated learner can satisfy markers without a correct algorithm. These results are training-game outcomes, not proof of real-world security skill.

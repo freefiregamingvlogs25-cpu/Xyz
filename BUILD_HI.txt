@@ -1,0 +1,13 @@
+CYBER BREAKER X — ANDROID SOURCE
+
+This is source code, not a compiled APK. It includes the Flutter Android app source and Node.js API.
+
+1. Configure server/.env from .env.example; set a unique JWT_SECRET (32+ random characters).
+2. In server/: npm install, then npm start. Deploy behind HTTPS for use across separate networks.
+3. Set apiBaseUrl in app/lib/main.dart to your deployed HTTPS API URL.
+4. On a computer with Flutter stable and Android SDK installed:
+   cd app
+   flutter create --platforms android .
+   flutter pub get
+   flutter build apk --release
+5. APK output: app/build/app/outputs/flutter-apk/app-release.apk.
