@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -6,13 +7,167 @@ import 'package:shared_preferences/shared_preferences.dart';
 // Set this to the HTTPS URL of your deployed API before building.
 const apiBaseUrl = 'https://xyz-r0h0.onrender.com';
 void main() => runApp(const CyberBreaker());
-class CyberBreaker extends StatelessWidget { const CyberBreaker({super.key}); @override Widget build(BuildContext c) => MaterialApp(title:'CYBER BREAKER X',debugShowCheckedModeBanner:false,theme:ThemeData(colorScheme:ColorScheme.fromSeed(seedColor:Colors.green,brightness:Brightness.dark),useMaterial3:true),home:const AuthScreen()); }
-class AuthScreen extends StatefulWidget { const AuthScreen({super.key}); @override State<AuthScreen> createState()=>_AuthScreenState(); }
-class _AuthScreenState extends State<AuthScreen> {
- final u=TextEditingController(),p=TextEditingController(); bool create=false,busy=false; String error='';
- Future<void> go() async { setState(()=>busy=true); try { final r=await http.post(Uri.parse('$apiBaseUrl/api/auth/${create?'register':'login'}'),headers:{'Content-Type':'application/json'},body:jsonEncode({'username':u.text,'password':p.text})); final d=jsonDecode(r.body); if(r.statusCode>=300) throw Exception(d['error']); if(!mounted)return; Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>Home(token:d['token'],username:u.text.trim()))); } catch(e){setState(()=>error=e.toString());} finally{if(mounted)setState(()=>busy=false);} }
- @override Widget build(BuildContext c)=>Scaffold(body:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.shield,size:60,color:Colors.green),const Text('CYBER BREAKER X',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),TextField(controller:u,decoration:const InputDecoration(labelText:'Username')),TextField(controller:p,obscureText:true,decoration:const InputDecoration(labelText:'Password (12+ characters)')),if(error.isNotEmpty)Text(error,style:const TextStyle(color:Colors.red)),FilledButton(onPressed:busy?null:go,child:Text(create?'Create account':'Login')),TextButton(onPressed:()=>setState(()=>create=!create),child:Text(create?'Back to login':'Create account')),const Text('No email required',style:TextStyle(color:Colors.white60))])))));
+
+class CyberBreaker extends StatelessWidget {
+  const CyberBreaker({super.key});
+
+  @override
+  Widget build(BuildContext c) => MaterialApp(
+    title: 'CYBER BREAKER X',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.green,
+        brightness: Brightness.dark,
+      ),
+      useMaterial3: true,
+    ),
+    home: const StartupScreen(),
+  );
 }
+
+class StartupScreen extends StatefulWidget {
+  const StartupScreen({super.key});
+
+  @override
+  State<StartupScreen> createState() => _StartupScreenState();
+}
+
+class _StartupScreenState extends State<StartupScreen> {
+  String status = 'Preparing your secure account...';
+  String error = '';
+
+  static const chars =
+      'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+
+  String randomText(int length) {
+    final random = Random.secure();
+    return List.generate(
+      length,
+      (_) => chars[random.nextInt(chars.length)],
+    ).join();
+  }
+
+  Future<void> start() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      String? username = prefs.getString('cbx_username');
+      String? password = prefs.getString('cbx_password');
+      bool isNew = username == null || password == null;
+
+      for (int attempt = 0; attempt < 6; attempt++) {
+        if (isNew) {
+          username = 'CBX${randomText(12)}';
+          password = randomText(32);
+          await prefs.setString('cbx_username', username);
+          await prefs.setString('cbx_password', password);
+        }
+
+        if (mounted) {
+          setState(() => status = 'Connecting to CYBER BREAKER X server...');
+        }
+
+        final uri = Uri.parse('$apiBaseUrl/api/auth/${isNew ? 'register' : 'login'}');
+
+        var response = await http.post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'username': username,
+            'password': password,
+          }),
+        ).timeout(const Duration(seconds: 30));
+
+        if (!isNew && response.statusCode == 401) {
+          response = await http.post(
+            Uri.parse('$apiBaseUrl/api/auth/register'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'username': username,
+              'password': password,
+            }),
+          ).timeout(const Duration(seconds: 30));
+        }
+
+        if (response.statusCode == 409) {
+          isNew = true;
+          continue;
+        }
+
+        final data = jsonDecode(response.body);
+
+        if (response.statusCode >= 300) {
+          throw Exception(data['error'] ?? 'Account connection failed');
+        }
+
+        final token = data['token'] as String;
+        await prefs.setString('cbx_token', token);
+
+        if (!mounted) return;
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => Home(
+              token: token,
+              username: username!,
+            ),
+          ),
+        );
+        return;
+      }
+
+      throw Exception('Could not create a unique account. Please retry.');
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = e.toString();
+          status = 'Connection failed';
+        });
+      }
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    start();
+  }
+
+  @override
+  Widget build(BuildContext c) => Scaffold(
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.shield, size: 75, color: Colors.green),
+            const SizedBox(height: 18),
+            const Text(
+              'CYBER BREAKER X',
+              style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 20),
+            Text(status),
+            const SizedBox(height: 20),
+            if (error.isEmpty)
+              const CircularProgressIndicator()
+            else ...[
+              Text(error, style: const TextStyle(color: Colors.red)),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: start,
+                child: const Text('RETRY'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class Mission { final String title,brief; const Mission(this.title,this.brief); }
 const missions=<Mission>[
  Mission('SMALL — Input Validation','Create a function that trims input, rejects empty values, and accepts only letters and digits.'),
@@ -22,9 +177,34 @@ const missions=<Mission>[
 ];
 class Home extends StatefulWidget { final String token,username; const Home({super.key,required this.token,required this.username}); @override State<Home> createState()=>_HomeState(); }
 class _HomeState extends State<Home> {
- int tab=0,unlocked=0,selected=0; final code=TextEditingController(),guild=TextEditingController(),query=TextEditingController(); String output='Training simulator ready'; List<dynamic> stats=[]; List<dynamic> guildResults=[],requests=[]; Map<String,String> get h=>{'Authorization':'Bearer ${widget.token}','Content-Type':'application/json'};
- @override void initState(){super.initState();refresh();}
- Future<dynamic> api(String path,{Map<String,dynamic>? body}) async { final r=body==null?await http.get(Uri.parse('$apiBaseUrl$path'),headers:h):await http.post(Uri.parse('$apiBaseUrl$path'),headers:h,body:jsonEncode(body)); final d=r.body.isEmpty?{}:jsonDecode(r.body); if(r.statusCode>=300)throw Exception(d['error']??'Request failed'); return d; }
+ int tab=0,unlocked=0,selected=0; late String sessionToken; final code=TextEditingController(),guild=TextEditingController(),query=TextEditingController(); String output='Training simulator ready'; List<dynamic> stats=[]; List<dynamic> guildResults=[],requests=[]; Map<String,String> get h=>{'Authorization':'Bearer $sessionToken','Content-Type':'application/json'};
+ @override void initState(){super.initState();sessionToken=widget.token;refresh();}
+ Future<dynamic> api(String path,{Map<String,dynamic>? body}) async {
+   Future<http.Response> send() async {
+     if(body==null) return http.get(Uri.parse('$apiBaseUrl$path'),headers:h);
+     return http.post(Uri.parse('$apiBaseUrl$path'),headers:h,body:jsonEncode(body));
+   }
+   var r=await send();
+   if(r.statusCode==401){
+     final prefs=await SharedPreferences.getInstance();
+     final username=prefs.getString('cbx_username');
+     final password=prefs.getString('cbx_password');
+     if(username==null||password==null) throw Exception('Saved account not found.');
+     final login=await http.post(
+       Uri.parse('$apiBaseUrl/api/auth/login'),
+       headers:{'Content-Type':'application/json'},
+       body:jsonEncode({'username':username,'password':password}),
+     );
+     final data=jsonDecode(login.body);
+     if(login.statusCode>=300) throw Exception(data['error']??'Automatic login failed.');
+     sessionToken=data['token'];
+     await prefs.setString('cbx_token',sessionToken);
+     r=await send();
+   }
+   final d=r.body.isEmpty?{}:jsonDecode(r.body);
+   if(r.statusCode>=300) throw Exception(d['error']??'Request failed');
+   return d;
+ }
  Future<void> refresh() async {try{final p=await api('/api/missions/progress');final s=await api('/api/missions/stats');if(mounted)setState(()=>{unlocked=(p['unlocked'] as int?)??0,stats=(s['missions'] as List?)??[]});}catch(e){if(mounted)setState(()=>output='Could not load online progress: $e');}}
  Future<void> submit() async {if(selected>unlocked){setState(()=>output='FAILED — complete the previous mission first.');return;}setState(()=>output='Checking submission…');try{final d=await api('/api/missions/submit',body:{'mission':selected,'code':code.text});await refresh();if(!mounted)return;setState(()=>output='${d['result']} — ${d['message']}');}catch(e){setState(()=>output='Submission error: $e');}}
  Future<void> searchGuild() async {try{final d=await api('/api/guilds/search?q=${Uri.encodeComponent(query.text)}');setState(()=>guildResults=d as List);}catch(e){setState(()=>output='$e');}}
